@@ -595,6 +595,20 @@
     localStorage.setItem("pt-timer-order-v3","1");
   }catch(e){ /* ignore */ }
 })();
+(function migrateOrder4(){
+  try{
+    if(localStorage.getItem("pt-timer-order-v4")) return;
+    const map = {1:1,2:2,3:3,8:4,4:5,5:6,6:7,7:8,9:9,10:10,11:11,12:12,13:13,14:14,15:15};
+    ["pt-timer-feedback","pt-timer-completed"].forEach(k=>{
+      const raw = localStorage.getItem(k);
+      if(!raw) return;
+      const o = JSON.parse(raw), n = {};
+      Object.keys(o).forEach(id=>{ n[map[id] || id] = o[id]; });
+      localStorage.setItem(k, JSON.stringify(n));
+    });
+    localStorage.setItem("pt-timer-order-v4","1");
+  }catch(e){ /* ignore */ }
+})();
 const EXERCISES = [
   { id:1, name:"Seated flexion overpressure", cat:"Flexion", equip:"none", voiceCountdown:true,
     note:"Passive-assisted elbow flexion stretch. Target intensity 5 to 7 out of 10. Hold each rep for a full minute with steady pressure. Can also be done standing, using the wall to push against the back of the hand or wrist for additional overpressure.",
@@ -605,27 +619,27 @@ const EXERCISES = [
   { id:3, name:"Seated weighted hang", cat:"Extension", type:"hold", equip:"weight", voiceCountdown:true,
     note:"Gravity-assisted passive elbow extension stretch, split into two three-minute holds with a short break in between to readjust. Sit upright on the couch and let a weight of about 15 lb pull the arm straight down. Let the weight hang fully for the entire three minutes each time.",
     holdSegments:[180,180], holdBreakSec:30 },
-  { id:4, name:"Standing table push extension", cat:"Extension", equip:"none",
+  { id:4, name:"Ulnar nerve glide", dirArrows:true, cat:"Nerve", equip:"none",
+    note:"Like tossing a Q-tip away. Start with the hand pinched at the thumb and pointer finger as close to the ear as possible, hold, then sweep it out and away to the side, as if flicking a Q-tip off to the side, and hold there too.",
+    holdStages:[ { sec:5, label:"Near ear" }, { sec:3, label:"Away from ear" } ],
+    restSec:3, reps:10 },
+  { id:5, name:"Standing table push extension", cat:"Extension", equip:"none",
     note:"Stand with hands on a table at a slight angle, holding yourself up, then push outward through both arms and shoulders to straighten the arms as much as possible.",
     holdSec:5, restSec:3, reps:20 },
-  { id:5, name:"Push-ups", cat:"Extension", equip:"none",
+  { id:6, name:"Push-ups", cat:"Extension", equip:"none",
     note:"Keep the elbows pointing back toward the hips, not out to the sides, so the triceps do the work. Press up until the arms are as straight as possible, hold, then lower under control.",
     holdSec:2, restSec:1, reps:25 },
-  { id:6, name:"Scarecrow rotation stretch", cat:"Rotation", equip:"none",
+  { id:7, name:"Scarecrow rotation stretch", cat:"Rotation", equip:"none",
     note:"Stand with both arms straight out to the sides like a scarecrow. One palm faces down (pronated) and the other faces up (supinated). Stretch the arms as far out from the body as they can go, hold, then turn both hands to the opposite positions and hold again. No rest between holds.",
     holdStages:[ { sec:5, label:"Left palm down, right palm up" }, { sec:5, label:"Left palm up, right palm down" } ],
     restSec:0, reps:20, midRest:{ sec:30 }, voiceCountdown:"rest" },
-  { id:7, name:"Standing extension and flexion", cat:"Flexion/Extension", equip:"none", voiceCountdown:true,
+  { id:8, name:"Standing extension and flexion", cat:"Flexion/Extension", equip:"none", voiceCountdown:true,
     note:"Self-resistance against the wrist. For flexion, push down on the wrist and try to bring the arm up. For extension, push up on the wrist with resistance and let it release back down. A longer rest kicks in when switching to the next phase.",
     holdSec:8, restSec:2, phaseGapSec:5,
     phases:[
       { label:"Flexion", reps:20 },
       { label:"Extension", reps:20 },
     ]},
-  { id:8, name:"Ulnar nerve glide", dirArrows:true, cat:"Nerve", equip:"none",
-    note:"Like tossing a Q-tip away. Start with the hand pinched at the thumb and pointer finger as close to the ear as possible, hold, then sweep it out and away to the side, as if flicking a Q-tip off to the side, and hold there too.",
-    holdStages:[ { sec:5, label:"Near ear" }, { sec:3, label:"Away from ear" } ],
-    restSec:3, reps:10 },
   { id:9, name:"Seated weighted lift", dirArrows:true, cat:"Strengthening", equip:"weight",
     note:"Arm rotated through three directions with a weight, one set per direction. A longer rest kicks in when switching direction.",
     holdSec:5, restSec:3, phaseGapSec:5,
@@ -1269,6 +1283,10 @@ function buildPhaseQueue(ex){
 
 function startExercise(){
   readSetupFields();
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state === "suspended") audioCtx.resume();
+  }catch(e){ /* audio not available */ }
   showScreen("screen-run");
   requestWakeLock();
   document.getElementById("run-name").textContent = current.name;
@@ -1298,12 +1316,18 @@ function speak(text){
   if(!("speechSynthesis" in window)) return;
   setTimeout(()=>{
     try{
+      // voices can load late on phones, so re-pick here if none was chosen yet
+      if(!preferredVoice) pickPreferredVoice();
+      const synth = window.speechSynthesis;
+      // drop anything stale so a backed-up queue never plays late or rushed
+      if(synth.speaking || synth.pending) synth.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.rate = 1;
       u.pitch = 1;
       u.volume = 0.6;
-      if(preferredVoice) u.voice = preferredVoice;
-      window.speechSynthesis.speak(u);
+      if(preferredVoice){ u.voice = preferredVoice; u.lang = preferredVoice.lang; }
+      else u.lang = "en-US";
+      synth.speak(u);
     }catch(e){ /* speech synthesis unavailable, the beep still plays */ }
   }, 90);
 }
@@ -1848,6 +1872,7 @@ function beep(freq, dur, delay, type, gain){
   setTimeout(()=>{
     try{
       if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.state === "suspended") audioCtx.resume();
       const o = audioCtx.createOscillator();
       const g = audioCtx.createGain();
       o.connect(g); g.connect(audioCtx.destination);
