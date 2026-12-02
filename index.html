@@ -1298,12 +1298,15 @@ function pickPreferredVoice(){
   if(!("speechSynthesis" in window)) return;
   const voices = window.speechSynthesis.getVoices();
   if(!voices || !voices.length) return;
-  // Prefer a local (on-device) English voice over a network-streamed one,
-  // since local voices tend to sound cleaner and avoid streaming artifacts.
+  // Prefer a local (on-device) US English voice, then any US English voice,
+  // then other English, so the countdown never lands on en-AU or en-GB by chance.
+  const lang = v => (v.lang || "").replace("_","-").toLowerCase();
   preferredVoice =
-    voices.find(v => v.localService && v.lang && v.lang.startsWith("en")) ||
+    voices.find(v => v.localService && lang(v) === "en-us") ||
+    voices.find(v => lang(v) === "en-us") ||
+    voices.find(v => v.localService && lang(v).startsWith("en")) ||
+    voices.find(v => lang(v).startsWith("en")) ||
     voices.find(v => v.localService) ||
-    voices.find(v => v.lang && v.lang.startsWith("en")) ||
     voices[0];
 }
 if("speechSynthesis" in window){
