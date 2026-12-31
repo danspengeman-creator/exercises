@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta name="robots" content="noindex, nofollow, noarchive">
+<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Elbow PT Timer</title>
@@ -630,24 +630,6 @@
     localStorage.setItem("pt-timer-order-v4","1");
   }catch(e){ /* ignore */ }
 })();
-(function migrateOrder5(){
-  // Scarecrow rotation stretch (old id 7) was removed; later exercises shift up one
-  try{
-    if(localStorage.getItem("pt-timer-order-v5")) return;
-    ["pt-timer-feedback","pt-timer-completed"].forEach(k=>{
-      const raw = localStorage.getItem(k);
-      if(!raw) return;
-      const o = JSON.parse(raw), n = {};
-      Object.keys(o).forEach(id=>{
-        const i = Number(id);
-        if(i===7) return;
-        n[i>7 ? i-1 : i] = o[id];
-      });
-      localStorage.setItem(k, JSON.stringify(n));
-    });
-    localStorage.setItem("pt-timer-order-v5","1");
-  }catch(e){ /* ignore */ }
-})();
 const EXERCISES = [
   { id:1, name:"Seated flexion overpressure", cat:"Flexion", equip:"none", voiceCountdown:true,
     note:"Passive-assisted elbow flexion stretch. Target intensity 5 to 7 out of 10. Hold each rep for a full minute with steady pressure. Can also be done standing, using the wall to push against the back of the hand or wrist for additional overpressure.",
@@ -656,8 +638,8 @@ const EXERCISES = [
     note:"Start with the weight held close to the chest, then slowly extend the arm straight down over about 15 seconds, holding briefly at full extension at the end.",
     holdSec:15, restSec:3, reps:20 },
   { id:3, name:"Seated weighted hang", cat:"Extension", type:"hold", equip:"weight", voiceCountdown:true,
-    note:"Gravity-assisted passive elbow extension stretch, split into two three-minute holds with a short break in between to readjust. Sit upright on the couch and let a weight of about 15 lb pull the arm straight down. Let the weight hang fully for the entire three minutes each time.",
-    holdSegments:[180,180], holdBreakSec:30 },
+    note:"Gravity-assisted passive elbow extension stretch, one continuous six-minute hold. Sit upright on the couch and let a weight of about 15 lb pull the arm straight down. Let the weight hang fully for the entire six minutes.",
+    holdSegments:[360], holdBreakSec:0 },
   { id:4, name:"Ulnar nerve glide", dirArrows:true, cat:"Nerve", equip:"none",
     note:"Like tossing a Q-tip away. Start with the hand pinched at the thumb and pointer finger as close to the ear as possible, hold, then sweep it out and away to the side, as if flicking a Q-tip off to the side, and hold there too.",
     holdStages:[ { sec:5, label:"Near ear" }, { sec:5, label:"Away from ear" } ],
@@ -668,14 +650,18 @@ const EXERCISES = [
   { id:6, name:"Push-ups", cat:"Extension", equip:"none",
     note:"Keep the elbows pointing back toward the hips, not out to the sides, so the triceps do the work. Press up until the arms are as straight as possible, hold, then lower under control.",
     holdSec:2, restSec:1, reps:25 },
-  { id:7, name:"Standing extension and flexion", cat:"Flexion/Extension", equip:"none", voiceCountdown:true,
+  { id:7, name:"Scarecrow rotation stretch", cat:"Rotation", equip:"none",
+    note:"Stand with both arms straight out to the sides like a scarecrow. One palm faces down (pronated) and the other faces up (supinated). Stretch the arms as far out from the body as they can go, hold, then turn both hands to the opposite positions and hold again. No rest between holds.",
+    holdStages:[ { sec:5, label:"Left palm down, right palm up" }, { sec:5, label:"Left palm up, right palm down" } ],
+    restSec:0, reps:20, midRest:{ sec:30 }, voiceCountdown:"rest" },
+  { id:8, name:"Standing extension and flexion", cat:"Flexion/Extension", equip:"none", voiceCountdown:true,
     note:"Self-resistance against the wrist. For flexion, push down on the wrist and try to bring the arm up. For extension, push up on the wrist with resistance and let it release back down. A longer rest kicks in when switching to the next phase.",
     holdSec:8, restSec:2, phaseGapSec:5,
     phases:[
       { label:"Flexion", reps:20 },
       { label:"Extension", reps:20 },
     ]},
-  { id:8, name:"Seated weighted lift", dirArrows:true, cat:"Strengthening", equip:"weight",
+  { id:9, name:"Seated weighted lift", dirArrows:true, cat:"Strengthening", equip:"weight",
     note:"Arm rotated through three directions with a weight, one set per direction. A longer rest kicks in when switching direction.",
     holdSec:5, restSec:3, phaseGapSec:5,
     phases:[
@@ -683,28 +669,28 @@ const EXERCISES = [
       { label:"Sideways", reps:20 },
       { label:"Downward", reps:20 },
     ]},
-  { id:9, name:"Pronation-supination weight turn", dirArrows:true, cat:"Rotation", equip:"weight",
+  { id:10, name:"Pronation-supination weight turn", dirArrows:true, cat:"Rotation", equip:"weight",
     note:"Hold a weight with the arm straight, starting turned left, then rotate to the right and back, holding at each side.",
     holdStages:[ { sec:5, label:"Turn left" }, { sec:5, label:"Turn right" } ],
     restSec:3, reps:20 },
-  { id:10, name:"Standing chop", dirArrows:true, cat:"Functional", equip:"none",
+  { id:11, name:"Standing chop", dirArrows:true, cat:"Functional", equip:"none",
     note:"Standing preferred, chopping motion with the hand, up and down.",
     holdStages:[ { sec:3, label:"Chop up" }, { sec:3, label:"Chop down" } ],
     restSec:2, reps:20 },
-  { id:11, name:"Resistance band triceps kickback", cat:"Extension", equip:"band",
+  { id:12, name:"Resistance band triceps kickback", cat:"Extension", equip:"band",
     note:"Anchor the band low, near ankle height. Hinge forward slightly at the hips, pin the elbow against the side at about 90 degrees, then straighten the arm back until fully extended. Hold at the top, then return to 90 degrees.",
     holdSec:5, restSec:2, reps:20 },
-  { id:12, name:"Resistance band triceps pulldown", cat:"Extension", equip:"band",
+  { id:13, name:"Resistance band triceps pulldown", cat:"Extension", equip:"band",
     note:"Hold the band from above, similar to the kickback. Start with the elbow bent at 90 degrees and pull the band down until the arm is as straight as possible. Hold at the bottom, then return to 90 degrees.",
     holdSec:5, restSec:3, reps:20 },
-  { id:13, name:"Towel pull", cat:"Strengthening", equip:"towel",
+  { id:14, name:"Towel pull", cat:"Strengthening", equip:"towel",
     note:"Pulling a towel with the hand, one set per direction. A longer rest kicks in when switching direction.",
     holdSec:3, restSec:2, phaseGapSec:5,
     phases:[
       { label:"Pulling outward", reps:24 },
       { label:"Pulling inward", reps:24 },
     ]},
-  { id:14, name:"Elbow distraction stretch", cat:"Flexion", equip:"towel", voiceCountdown:true,
+  { id:15, name:"Elbow distraction stretch", cat:"Flexion", equip:"towel", voiceCountdown:true,
     note:"Similar to seated flexion overpressure, but with a rolled towel or small pillow placed in the fold of the elbow to add distraction.",
     holdSec:10, restSec:5, reps:20 },
 ];
@@ -877,7 +863,9 @@ function totalProgramSeconds(){
 }
 
 function specLine(ex){
-  if(ex.type==="hold") return `${ex.holdSegments.length} holds &times; ${Math.round(ex.holdSegments[0]/60)} min, ${ex.holdBreakSec}s break between`;
+  if(ex.type==="hold") return ex.holdSegments.length === 1
+      ? `1 hold &times; ${Math.round(ex.holdSegments[0]/60)} min`
+      : `${ex.holdSegments.length} holds &times; ${Math.round(ex.holdSegments[0]/60)} min, ${ex.holdBreakSec}s break between`;
   if(ex.holdStages) return `${ex.reps} reps, ${ex.holdStages.map(s=>s.sec+"s").join(" + ")} hold, ${ex.restSec}s rest` + (ex.midRest ? `, ${ex.midRest.sec}s rest halfway` : "");
   if(ex.phases) return `${ex.phases.length} directions &times; ${ex.phases[0].reps} reps, ${ex.holdSec}s hold`;
   return `${ex.reps} reps, ${ex.holdSec}s hold, ${ex.restSec}s rest`;
